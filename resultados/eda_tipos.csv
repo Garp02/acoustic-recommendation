@@ -1,0 +1,13 @@
+feature,variables,tipo,estadisticos
+chroma_cens,84,float64,"kurtosis, max, mean, median, min, skew, std"
+chroma_cqt,84,float64,"kurtosis, max, mean, median, min, skew, std"
+chroma_stft,84,float64,"kurtosis, max, mean, median, min, skew, std"
+mfcc,140,float64,"kurtosis, max, mean, median, min, skew, std"
+rmse,7,float64,"kurtosis, max, mean, median, min, skew, std"
+spectral_bandwidth,7,float64,"kurtosis, max, mean, median, min, skew, std"
+spectral_centroid,7,float64,"kurtosis, max, mean, median, min, skew, std"
+spectral_contrast,49,float64,"kurtosis, max, mean, median, min, skew, std"
+spectral_rolloff,7,float64,"kurtosis, max, mean, median, min, skew, std"
+tonnetz,42,float64,"kurtosis, max, mean, median, min, skew, std"
+zcr,7,float64,"kurtosis, max, mean, median, min, skew, std"
+genre_top,1,categórica nominal (8 clases),objetivo
