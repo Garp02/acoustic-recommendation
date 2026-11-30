@@ -62,6 +62,7 @@ def particionar(tracks: pd.DataFrame, X: pd.DataFrame, y: np.ndarray) -> dict[st
         'y_train': y[es_entrenamiento],
         'y_test': y[es_prueba],
         'grupos': artistas.loc[es_entrenamiento].values,
+        'division': division.loc[es_entrenamiento].values,
     }
 
 def validacion_cruzada(pliegues: int = pliegues, seed: int = semilla) -> StratifiedGroupKFold:

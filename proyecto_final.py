@@ -57,8 +57,9 @@ def main() -> pd.DataFrame:
     print(resumen)
 
     print('4. Evaluación')
-    tabla = evaluacion.evaluar(ganadores, particion, list(codificador.classes_))
-    print(tabla.round(4))
+    tablas = evaluacion.evaluar(ganadores, particion, list(codificador.classes_))
+
+    for nombre, tabla in tablas.items(): print(nombre, tabla.round(4), sep = '\n')
 
     print('5. Sesgo y varianza')
     print(sesgo_varianza.analizar(ganadores, particion).round(4))
@@ -66,7 +67,7 @@ def main() -> pd.DataFrame:
     print('6. Recomendación por similitud acústica')
     print(recomendacion.evaluar_recomendaciones(particion, codificador.classes_))
 
-    return tabla
+    return tablas['metricas']
 
 if __name__ == '__main__':
 

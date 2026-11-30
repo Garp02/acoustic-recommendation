@@ -8,6 +8,7 @@ from sklearn.base import clone
 from sklearn.pipeline import Pipeline
 from sklearn.model_selection import learning_curve
 from evaluacion import nombre_archivo
+from modelos import sin_probabilidades
 from preprocesamiento import semilla, validacion_cruzada
 
 metrica = 'f1_macro'
@@ -19,14 +20,6 @@ nucleos = -1
 figuras = 'img/'
 resultados = 'resultados/'
 
-
-def sin_probabilidades(modelo: Pipeline) -> Pipeline:
-    """Clona el modelo y desactiva las probabilidades de la SVM, que no hacen falta para predecir y multiplican el tiempo."""
-    copia = clone(modelo)
-
-    if 'clasificador__probability' in copia.get_params(): copia.set_params(clasificador__probability = False)
-
-    return copia
 
 def curva_aprendizaje(modelo: Pipeline, particion: dict[str, object], seed: int = semilla) -> dict[str, np.ndarray]:
     """Mide el F1 macro en entrenamiento y validación cruzada al crecer el tamaño del conjunto de entrenamiento."""
@@ -62,7 +55,7 @@ def ajustar_ronda(modelo: Pipeline, X: pd.DataFrame, y: np.ndarray, X_test: pd.D
     return clone(modelo).fit(X.iloc[indices], y[indices]).predict(X_test)
 
 def descomponer(modelo: Pipeline, particion: dict[str, object], rondas: int = rondas, seed: int = semilla) -> dict[str, float]:
-    """Estima error, sesgo y varianza de la pérdida 0-1 con remuestreo bootstrap del entrenamiento (Domingos, 2000)."""
+    """Estima error, sesgo y varianza de la pérdida 0-1 con bootstrap (Domingos, 2000); la prueba solo se usa como diagnóstico, después de elegir los modelos."""
     X, y = particion['X_train'], particion['y_train']
     y_test = particion['y_test']
     generador = np.random.default_rng(seed)
