@@ -1,0 +1,26 @@
+{
+  "name": "acoustic-recommendation",
+  "version": "1.0.0",
+  "description": "Autor(es):",
+  "main": "index.js",
+  "scripts": {
+    "dev": "slidev slides.md --open",
+    "build": "slidev build slides.md",
+    "export": "slidev export slides.md"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Garp02/acoustic-recommendation.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/Garp02/acoustic-recommendation/issues"
+  },
+  "homepage": "https://github.com/Garp02/acoustic-recommendation#readme",
+  "devDependencies": {
+    "@slidev/cli": "^53.2.1",
+    "@slidev/theme-default": "^0.25.0"
+  }
+}
