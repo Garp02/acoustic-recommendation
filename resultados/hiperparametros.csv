@@ -1,5 +1,6 @@
-,mejores_parametros,f1_macro_cv_media,f1_macro_cv_desviacion
-Regresión logística,{'clasificador__C': 0.01},0.5282368888956865,0.01396832112704359
-k-NN,"{'clasificador__n_neighbors': 15, 'clasificador__weights': 'distance'}",0.42877395132044416,0.015821439789533723
-SVM,"{'clasificador__C': 10.0, 'clasificador__gamma': 0.0005}",0.5391655091780226,0.00677317547051165
-MLP,"{'clasificador__alpha': 0.001, 'clasificador__hidden_layer_sizes': (256,)}",0.5179726472207834,0.009618742511691637
+,mejores_parametros,parametros_en_borde,variables,combinaciones,f1_macro_cv_media,f1_macro_cv_desviacion
+Referencia (azar),,ninguno,518,1,0.12491217792719977,0.003673648818236205
+Regresión logística,"C = 0.01, reduccion = ninguna",ninguno,518,14,0.5282368888956865,0.01396832112704359
+k-NN,"n_neighbors = 15, weights = distance, reduccion = PCA",ninguno,185,24,0.43384300663539116,0.011340927761578936
+SVM,"C = 10.0, gamma = 0.0005, reduccion = ninguna",ninguno,518,32,0.5391655091780226,0.00677317547051165
+MLP,"alpha = 3.0, hidden_layer_sizes = (128,), reduccion = ninguna",ninguno,518,48,0.538401943479774,0.01785526053569604

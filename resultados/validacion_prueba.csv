@@ -1,0 +1,5 @@
+,f1_validacion_oficial,f1_prueba,diferencia
+Regresión logística,0.5368,0.4668,0.0700
+k-NN,0.4667,0.4110,0.0558
+SVM,0.5418,0.4769,0.0649
+MLP,0.5624,0.4757,0.0867

@@ -1,0 +1,6 @@
+,accuracy,accuracy_inferior,accuracy_superior,f1_macro,f1_macro_inferior,f1_macro_superior
+Referencia (azar),0.1212,0.0988,0.1425,0.1213,0.0979,0.1419
+Regresión logística,0.4550,0.4213,0.4900,0.4511,0.4187,0.4815
+k-NN,0.4037,0.3713,0.4375,0.4022,0.3700,0.4322
+SVM,0.4813,0.4462,0.5162,0.4777,0.4451,0.5086
+MLP,0.4938,0.4587,0.5288,0.4840,0.4510,0.5161
