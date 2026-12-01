@@ -108,8 +108,11 @@ Se usa el subconjunto \texttt{fma\_small} del Free Music Archive (FMA)~\cite{def
 8\,000 fragmentos de 30 segundos en 8 géneros, con 1\,000 pistas por género
 (Figura~\ref{fig:generos}). Las características vienen precalculadas con
 librosa~\cite{mcfee2015} en \texttt{features.csv} y los metadatos en \texttt{tracks.csv}. El
-módulo \texttt{eda.py} descarga el archivo \nolinkurl{fma_metadata.zip} si no encuentra esos archivos. El
-audio (7.2\,GiB) es opcional y solo se usa para graficar una pista de cada género.
+módulo \texttt{eda.py} descarga y descomprime automáticamente \nolinkurl{fma_metadata.zip}
+(342\,MiB) si no encuentra esos archivos, desde
+\url{https://os.unil.cloud.switch.ch/fma/fma_metadata.zip}. El audio
+(\url{https://os.unil.cloud.switch.ch/fma/fma_small.zip}, 7.2\,GiB) es opcional y solo se
+usa para graficar una pista de cada género.
 
 \begin{figure}[H]
       \centering
@@ -323,6 +326,59 @@ Solo k-NN mejora con PCA: las variables redundantes distorsionan la similitud co
 los demás modelos aprovechan las 518 variables. La MLP necesita una regularización L2 fuerte
 ($\alpha = 3$): con $\alpha = 10$ su F1 ya baja y con $\alpha = 30$ cae a 0.47.
 
+\subsection{Fundamento de cada modelo}
+
+Sea $\mathbf{x} \in \mathbb{R}^{d}$ el vector estandarizado de una pista ($d = 518$, o el
+número de componentes si se aplica PCA) y $y \in \{1, \ldots, K\}$ su género, con $K = 8$.
+
+\textbf{Regresión logística multinomial.} Modela la probabilidad de cada género con la
+función softmax de $K$ combinaciones lineales,
+\[
+      P(y = k \mid \mathbf{x}) = \frac{\exp(\mathbf{w}_k^{\top}\mathbf{x} + b_k)}{\sum_{j=1}^{K} \exp(\mathbf{w}_j^{\top}\mathbf{x} + b_j)},
+\]
+y ajusta los pesos minimizando la entropía cruzada con penalización L2:
+$\min_{W} \tfrac{1}{2}\lVert W \rVert^{2} - C \sum_{i} \log P(y_i \mid \mathbf{x}_i)$. Un
+$C$ pequeño regulariza más. Sus fronteras de decisión son hiperplanos.
+
+\textbf{$k$ vecinos más cercanos.} No estima parámetros: guarda el conjunto de entrenamiento
+y clasifica por votación entre los $k$ vecinos más cercanos según la distancia coseno
+$d(\mathbf{x}, \mathbf{z}) = 1 - \frac{\mathbf{x}^{\top}\mathbf{z}}{\lVert \mathbf{x} \rVert \, \lVert \mathbf{z} \rVert}$.
+Con pesos por distancia, cada vecino $i$ vota con peso $1 / d(\mathbf{x}, \mathbf{x}_i)$:
+\[
+      \hat{y} = \arg\max_{k} \sum_{i \in \mathcal{N}_k(\mathbf{x})} \frac{\mathbb{1}[y_i = k]}{d(\mathbf{x}, \mathbf{x}_i)}.
+\]
+Como cada pista de entrenamiento es su propio vecino a distancia cero, acierta todo en
+entrenamiento.
+
+\textbf{Máquina de vectores de soporte.} Busca el hiperplano de margen máximo en el espacio
+inducido por el kernel gaussiano $K(\mathbf{x}, \mathbf{z}) = \exp(-\gamma \lVert \mathbf{x} - \mathbf{z} \rVert^{2})$,
+permitiendo errores con variables de holgura $\xi_i$:
+\[
+      \min_{\mathbf{w}, b, \boldsymbol{\xi}} \; \tfrac{1}{2}\lVert \mathbf{w} \rVert^{2} + C \sum_{i} \xi_i
+      \quad \text{sujeto a} \quad y_i\,(\mathbf{w}^{\top}\phi(\mathbf{x}_i) + b) \ge 1 - \xi_i, \; \xi_i \ge 0.
+\]
+La función de decisión es $f(\mathbf{x}) = \sum_{i} \alpha_i y_i K(\mathbf{x}_i, \mathbf{x}) + b$,
+donde solo los vectores de soporte tienen $\alpha_i > 0$. $C$ controla cuánto se castigan los
+errores y $\gamma$ el alcance de cada vector de soporte. Para 8 clases se entrenan
+$\binom{8}{2} = 28$ clasificadores uno contra uno que votan, y las probabilidades para el
+AUC-ROC se obtienen con el escalamiento de Platt.
+
+\textbf{Perceptrón multicapa.} Con una capa oculta de 128 neuronas ReLU calcula
+\[
+      \mathbf{h} = \max(0, W_1\mathbf{x} + \mathbf{b}_1), \qquad
+      P(y = k \mid \mathbf{x}) = \operatorname{softmax}(W_2\mathbf{h} + \mathbf{b}_2)_k,
+\]
+y minimiza la entropía cruzada más la penalización $\frac{\alpha}{2n}\left(\lVert W_1 \rVert^{2} + \lVert W_2 \rVert^{2}\right)$
+con el optimizador Adam. El entrenamiento se detiene cuando el desempeño en un 10\,\% del
+entrenamiento apartado deja de mejorar (\emph{early stopping}).
+
+\textbf{PCA.} Proyecta $\mathbf{x}$ sobre los vectores propios de la matriz de covarianza con
+mayor valor propio y conserva los primeros $q$ componentes que explican el 95\,\% de la
+varianza. Elimina la redundancia entre variables casi duplicadas.
+
+\textbf{Referencia.} Predice el género $k$ con probabilidad igual a su proporción en
+entrenamiento, $\pi_k = 1/8$. Su F1 esperado es el piso que cualquier modelo útil debe superar.
+
 \section{Evaluación}
 
 \subsection{Protocolo}
@@ -357,6 +413,41 @@ macro, y la SVM el mejor AUC-ROC. k-NN es el más débil.
       \end{tabularx}
       \caption{Desempeño en el conjunto de prueba (800 pistas) y F1 macro en entrenamiento (\texttt{resultados/metricas.csv} e \texttt{intervalos.csv}).}
       \label{tab:metricas}
+\end{table}
+
+La Tabla~\ref{tab:completa} reúne todas las métricas en entrenamiento y en prueba. Como las
+clases están balanceadas, las versiones macro y ponderadas casi coinciden. La distancia entre
+entrenamiento y prueba anticipa el diagnóstico de la Sección~\ref{sec:sesgo}: k-NN acierta
+todo en entrenamiento y es el que más cae, y la regresión logística es el que menos cae.
+
+\begin{table}[H]
+      \centering
+      \footnotesize
+      \setlength{\tabcolsep}{3pt}
+      \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X l *{8}{>{\centering\arraybackslash}p{1.15cm}}}
+            \toprule
+                                &         &          & \multicolumn{3}{c}{\textbf{Macro}} & \multicolumn{3}{c}{\textbf{Ponderado}} &         \\
+            \cmidrule(lr){4-6}\cmidrule(lr){7-9}
+            \textbf{Modelo}     & \textbf{Conjunto} & \textbf{Acc.} & \textbf{Prec.} & \textbf{Recall} & \textbf{F1} & \textbf{Prec.} & \textbf{Recall} & \textbf{F1} & \textbf{AUC} \\
+            \midrule
+            MLP                 & Entren. & 0.800 & 0.800 & 0.800 & 0.799 & 0.800 & 0.800 & 0.799 & 0.972 \\
+                                & Prueba  & 0.494 & 0.478 & 0.494 & 0.484 & 0.478 & 0.494 & 0.484 & 0.827 \\
+            \addlinespace
+            SVM                 & Entren. & 0.879 & 0.879 & 0.879 & 0.879 & 0.879 & 0.879 & 0.879 & 0.987 \\
+                                & Prueba  & 0.481 & 0.477 & 0.481 & 0.478 & 0.477 & 0.481 & 0.478 & 0.836 \\
+            \addlinespace
+            Regresión logística & Entren. & 0.673 & 0.670 & 0.673 & 0.671 & 0.670 & 0.673 & 0.671 & 0.932 \\
+                                & Prueba  & 0.455 & 0.450 & 0.455 & 0.451 & 0.450 & 0.455 & 0.451 & 0.818 \\
+            \addlinespace
+            k-NN                & Entren. & 1.000 & 1.000 & 1.000 & 1.000 & 1.000 & 1.000 & 1.000 & 1.000 \\
+                                & Prueba  & 0.404 & 0.421 & 0.404 & 0.402 & 0.421 & 0.404 & 0.402 & 0.785 \\
+            \addlinespace
+            Referencia (azar)   & Entren. & 0.125 & 0.126 & 0.125 & 0.125 & 0.126 & 0.125 & 0.125 & 0.500 \\
+                                & Prueba  & 0.121 & 0.122 & 0.121 & 0.121 & 0.122 & 0.121 & 0.121 & 0.498 \\
+            \bottomrule
+      \end{tabularx}
+      \caption{Todas las métricas en entrenamiento (7\,200 pistas) y prueba (800 pistas). Acc.: accuracy; Prec.: precisión; AUC: AUC-ROC uno contra el resto con promedio macro (\texttt{resultados/metricas.csv}).}
+      \label{tab:completa}
 \end{table}
 
 Las curvas ROC y Precision-Recall con promedio micro confirman el orden: la SVM y la MLP casi
@@ -478,6 +569,7 @@ pistas; Pop atrae pistas de casi todos los géneros, y Rock se confunde sobre to
 \end{figure}
 
 \section{Sesgo y varianza}
+\label{sec:sesgo}
 
 Las curvas de aprendizaje usan la misma validación cruzada que el ajuste. La descomposición
 de la pérdida 0-1 sigue a Domingos~\cite{domingos2000} con 10 remuestreos bootstrap: el
