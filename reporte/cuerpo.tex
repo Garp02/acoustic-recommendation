@@ -1,0 +1,648 @@
+% =====================================================================================
+% Reporte del proyecto: clasificación de género musical y recomendación acústica
+% Todas las cifras provienen de resultados/*.csv del repositorio (semilla 2049) y las
+% figuras de img/. Ningún número se escribe a mano.
+% =====================================================================================
+
+\section*{Resumen}
+\addcontentsline{toc}{section}{Resumen}
+
+Este proyecto recomienda pistas musicales a partir de su firma acústica, sin usar el género
+ni el artista como criterio. Cada pista del subconjunto \texttt{fma\_small} del Free Music
+Archive~\cite{defferrard2017} se describe con 518 estadísticos espectrales. Sobre ese espacio
+se plantea un problema de clasificación supervisada multiclase (8 géneros balanceados) y se
+comparan cuatro clasificadores bajo la misma partición, que no repite artistas entre
+conjuntos. La MLP y la SVM comparten el primer lugar, con un F1 macro en prueba de 0.484 y
+0.478, frente a 0.121 de un clasificador al azar; su diferencia no es significativa. El mismo
+espacio, con similitud coseno, recomienda pistas cuyo género coincide con el de la consulta
+en el 32.7\,\% de los casos con $k = 5$, 2.6 veces más que el azar. El análisis de sesgo y
+varianza indica que el límite está en la representación precalculada y no en los modelos.
+
+\section{Motivación}
+
+Un servicio de música necesita sugerir pistas parecidas a las que escucha una persona. Las
+etiquetas de género y artista son incompletas, ambiguas y no existen para música nueva o de
+artistas poco conocidos. La señal de audio, en cambio, siempre está disponible. Si una
+descripción numérica del sonido basta para reconocer el género, también debería servir para
+encontrar pistas que suenan parecido.
+
+Es un problema de aprendizaje de máquinas porque la relación entre los 518 estadísticos y el
+género no se puede escribir a mano: hay que aprenderla de los datos, elegir entre modelos
+con capacidades distintas y medir con honestidad qué tanto generalizan a pistas y artistas
+que no vieron.
+
+\begin{tcolorbox}[colback=rowgray, colframe=iimasblue, boxrule=0.6pt, arc=2pt]
+      \textbf{Pregunta(s) guía.} ¿Qué tan bien puede predecirse el género de una pista solo a
+      partir de su firma acústica, y qué clasificador lo hace mejor? ¿Sirve ese mismo espacio de
+      características para recomendar pistas coherentes con la consulta?
+\end{tcolorbox}
+
+\section{Planteamiento del problema}
+
+La pregunta se divide en tres preguntas concretas. Cada una corresponde a una tarea y a una
+forma de medirla.
+
+\begin{table}[H]
+      \centering
+      \small
+      \rowcolors{2}{rowgray}{white}
+      \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.8cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{3.6cm}}
+            \toprule
+            \textbf{N°} & \textbf{Pregunta}                                                       & \textbf{Tarea}               & \textbf{Medida}                          \\
+            \midrule
+            P1          & ¿Puede predecirse el género a partir de la firma acústica?              & Clasificación multiclase     & F1 macro y AUC-ROC en prueba             \\
+            P2          & ¿Qué clasificador lo hace mejor y son reales las diferencias?           & Comparación de modelos       & Bootstrap y prueba de McNemar            \\
+            P3          & ¿Recomienda el mismo espacio pistas coherentes con la consulta?         & Recuperación por similitud   & Precisión@$k$ frente al género           \\
+            \bottomrule
+      \end{tabularx}
+      \caption{Preguntas, tareas y medidas.}
+      \label{tab:preguntas}
+\end{table}
+
+\section{Marco metodológico}
+
+El código se organiza en un módulo por etapa dentro del paquete \texttt{src/}, y el script
+principal, \nolinkurl{proyecto_final.py}, los ejecuta en orden
+(Figura~\ref{fig:flujo})~\cite{repo2026}. La semilla \texttt{2049} se define una sola vez
+en el archivo \nolinkurl{src/configuracion.py} y se usa en
+los pliegues, los modelos, los remuestreos y la elección de pistas de ejemplo. Las gráficas
+se guardan en \texttt{img/} y las tablas en \texttt{resultados/}.
+
+\begin{figure}[H]
+      \centering
+      \begin{tikzpicture}[
+            etapa/.style={draw=iimasblue, fill=iimasblue!8, rounded corners=2pt, text width=4.6cm,
+                        minimum height=2.0cm, align=center, font=\footnotesize, inner sep=4pt,
+                        execute at begin node={\hyphenpenalty=10000\relax}},
+            modulo/.style={font=\scriptsize\ttfamily, text=captiongray, anchor=north,
+                        text height=1.6ex, text depth=0.3ex},
+            flecha/.style={-{Stealth[length=2mm]}, thick, iimasblue}
+            ]
+            \node[etapa] (a) {{\small\textbf{1. Datos y EDA}}\\[2pt] tipos, atípicos, correlación\\ y una pista por género};
+            \node[etapa, right=1.0cm of a] (b) {{\small\textbf{2. Preprocesamiento}}\\[2pt] imputación, recorte y escala;\\ partición por artista};
+            \node[etapa, right=1.0cm of b] (c) {{\small\textbf{3. Modelos}}\\[2pt] cuatro clasificadores y\\ una referencia en \texttt{GridSearchCV}};
+            \node[etapa, below=1.1cm of c] (d) {{\small\textbf{4. Evaluación}}\\[2pt] métricas, bootstrap,\\ McNemar y curvas};
+            \node[etapa, left=1.0cm of d] (e) {{\small\textbf{5. Sesgo y varianza}}\\[2pt] curvas de aprendizaje\\ y descomposición 0-1};
+            \node[etapa, left=1.0cm of e] (f) {{\small\textbf{6. Recomendación}}\\[2pt] vecinos por similitud\\ coseno y precisión@\textit{k}};
+            \draw[flecha] (a) -- (b);
+            \draw[flecha] (b) -- (c);
+            \draw[flecha] (c) -- (d);
+            \draw[flecha] (d) -- (e);
+            \draw[flecha] (e) -- (f);
+            \node[modulo] at ([yshift=-3pt]a.south) {eda.py};
+            \node[modulo] at ([yshift=-3pt]b.south) {preprocesamiento.py};
+            \node[modulo, anchor=south] at ([yshift=3pt]c.north) {modelos.py};
+            \node[modulo] at ([yshift=-3pt]d.south) {evaluacion.py};
+            \node[modulo] at ([yshift=-3pt]e.south) {sesgo\_varianza.py};
+            \node[modulo] at ([yshift=-3pt]f.south) {recomendacion.py};
+      \end{tikzpicture}
+      \caption{Etapas del proyecto. Debajo de cada etapa, el módulo de \texttt{src/} que la implementa.}
+      \label{fig:flujo}
+\end{figure}
+
+\section{Datos}
+
+\subsection{Fuente}
+
+Se usa el subconjunto \texttt{fma\_small} del Free Music Archive (FMA)~\cite{defferrard2017}:
+8\,000 fragmentos de 30 segundos en 8 géneros, con 1\,000 pistas por género
+(Figura~\ref{fig:generos}). Las características vienen precalculadas con
+librosa~\cite{mcfee2015} en \texttt{features.csv} y los metadatos en \texttt{tracks.csv}. El
+módulo \texttt{eda.py} descarga el archivo \nolinkurl{fma_metadata.zip} si no encuentra esos archivos. El
+audio (7.2\,GiB) es opcional y solo se usa para graficar una pista de cada género.
+
+\begin{figure}[H]
+      \centering
+      \includegraphics[width=0.7\textwidth]{generos.png}
+      \caption{Distribución de géneros en \texttt{fma\_small}: las 8 clases están balanceadas.}
+      \label{fig:generos}
+\end{figure}
+
+\subsection{Variables}
+
+Cada pista tiene 518 variables numéricas continuas. Provienen de 11 familias espectrales;
+cada familia tiene uno o más coeficientes, y de cada coeficiente se calculan 7
+estadísticos a lo largo del tiempo: media, mediana, desviación estándar, mínimo, máximo,
+asimetría y curtosis (Tabla~\ref{tab:variables}). La única variable categórica es el género,
+que es el objetivo.
+
+\begin{table}[H]
+      \centering
+      \small
+      \rowcolors{2}{rowgray}{white}
+      \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{4.2cm}>{\raggedleft\arraybackslash}p{1.9cm}X}
+            \toprule
+            \textbf{Familia}                                   & \textbf{Variables} & \textbf{Qué describe}                                                  \\
+            \midrule
+            \texttt{mfcc}                                      & 140                & Envolvente espectral en escala de mel (timbre), 20 coeficientes       \\
+            \texttt{chroma\_cens}, \texttt{chroma\_cqt}, \texttt{chroma\_stft} & 84 c/u & Energía en cada una de las 12 clases de altura (armonía)          \\
+            \texttt{spectral\_contrast}                        & 49                 & Diferencia entre picos y valles del espectro en 7 bandas               \\
+            \texttt{tonnetz}                                   & 42                 & Relaciones tonales (quintas, terceras) en 6 dimensiones               \\
+            \texttt{rmse}                                      & 7                  & Energía de la señal                                                    \\
+            \texttt{spectral\_centroid}                        & 7                  & ``Centro de masa'' del espectro (brillo)                               \\
+            \texttt{spectral\_bandwidth}                       & 7                  & Dispersión del espectro alrededor del centroide                        \\
+            \texttt{spectral\_rolloff}                         & 7                  & Frecuencia bajo la que se concentra la mayor parte de la energía      \\
+            \texttt{zcr}                                       & 7                  & Tasa de cruces por cero (ruido, percusión)                             \\
+            \midrule
+            \textit{Total}                                     & \textit{518}       &                                                                        \\
+            \bottomrule
+      \end{tabularx}
+      \caption{Familias de características (\texttt{resultados/eda\_tipos.csv}).}
+      \label{tab:variables}
+\end{table}
+
+\subsection{Análisis exploratorio}
+
+\textbf{Faltantes.} El subconjunto no tiene valores nulos. Aun así, el preprocesamiento
+imputa con la mediana para que el código no falle con otros subconjuntos de FMA.
+
+\textbf{Atípicos.} Con el criterio de 1.5 veces el rango intercuartílico, la proporción de
+valores atípicos va del 2.8\,\% al 7.1\,\% según la familia (Tabla~\ref{tab:atipicos}). Se
+concentran en estadísticos de colas largas, como la curtosis y el máximo. No son errores de
+medición, sino pistas con sonidos poco comunes, así que no se eliminan pistas: se recortan
+los valores extremos (sección~\ref{sec:preprocesamiento}).
+
+\begin{table}[H]
+      \centering
+      \small
+      \rowcolors{2}{rowgray}{white}
+      \begin{tabularx}{0.82\textwidth}{>{\raggedright\arraybackslash}X>{\raggedleft\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}X>{\raggedleft\arraybackslash}p{2.6cm}}
+            \toprule
+            \textbf{Familia}             & \textbf{\% atípicos} & \textbf{Familia}             & \textbf{\% atípicos} \\
+            \midrule
+            \texttt{spectral\_centroid}  & 7.1                  & \texttt{chroma\_stft}        & 3.6                  \\
+            \texttt{spectral\_rolloff}   & 6.9                  & \texttt{tonnetz}             & 3.4                  \\
+            \texttt{chroma\_cens}        & 5.3                  & \texttt{spectral\_contrast}  & 3.1                  \\
+            \texttt{zcr}                 & 4.8                  & \texttt{mfcc}                & 3.1                  \\
+            \texttt{rmse}                & 4.4                  & \texttt{chroma\_cqt}         & 2.8                  \\
+            \texttt{spectral\_bandwidth} & 4.3                  &                              &                      \\
+            \bottomrule
+      \end{tabularx}
+      \caption{Proporción de valores atípicos por familia, criterio 1.5\,IQR (\texttt{resultados/eda\_atipicos.csv}).}
+      \label{tab:atipicos}
+\end{table}
+
+\textbf{Redundancia.} Varias familias están casi duplicadas (Figura~\ref{fig:correlacion}).
+El centroide, el \emph{rolloff} y el ancho de banda espectral miden casi lo mismo
+($r = 0.98$ entre centroide y \emph{rolloff}), y lo mismo ocurre con
+\texttt{chroma\_cens} y \texttt{chroma\_cqt} ($r = 0.93$). Esta redundancia motiva probar la
+reducción de dimensión con PCA.
+
+\begin{figure}[H]
+      \centering
+      \includegraphics[width=0.62\textwidth]{correlacion.png}
+      \caption{Correlación de Pearson entre familias, primer coeficiente de la media (\texttt{resultados/eda\_correlacion.csv}).}
+      \label{fig:correlacion}
+\end{figure}
+
+\textbf{Diferencias entre géneros.} Las cajas por género muestran que algunas variables
+separan bien ciertos géneros y otras se traslapan (Figura~\ref{fig:cajas}). La tasa de
+cruces por cero, por ejemplo, es más baja en Folk e Instrumental, pero sus cajas se traslapan
+con las del resto; Experimental tiene muchos valores extremos, reflejo de lo heterogéneo del
+género.
+
+\begin{figure}[H]
+      \centering
+      \begin{subfigure}{0.49\textwidth}
+            \includegraphics[width=\linewidth]{cajas_mfcc.png}
+            \caption{Primer coeficiente MFCC.}
+      \end{subfigure}\hfill
+      \begin{subfigure}{0.49\textwidth}
+            \includegraphics[width=\linewidth]{cajas_zcr.png}
+            \caption{Tasa de cruces por cero.}
+      \end{subfigure}
+      \caption{Distribución por género de dos variables.}
+      \label{fig:cajas}
+\end{figure}
+
+\textbf{Una pista por género.} Con el audio disponible, \texttt{eda.py} grafica con librosa
+la forma de onda, su energía y el espectrograma de mel de una pista de cada género, elegida
+con la semilla fija (Figura~\ref{fig:pistas}). En estas pistas, la energía media es
+mayor en Hip-Hop y Rock que en Instrumental y Folk (\texttt{resultados/eda\_audio.csv}),
+aunque una sola pista por género es solo ilustrativa.
+
+\begin{figure}[H]
+      \centering
+      \begin{subfigure}{0.49\textwidth}
+            \includegraphics[width=\linewidth]{pista_hip-hop.png}
+            \caption{Hip-Hop.}
+      \end{subfigure}\hfill
+      \begin{subfigure}{0.49\textwidth}
+            \includegraphics[width=\linewidth]{pista_rock.png}
+            \caption{Rock.}
+      \end{subfigure}\\[6pt]
+      \begin{subfigure}{0.49\textwidth}
+            \includegraphics[width=\linewidth]{pista_folk.png}
+            \caption{Folk.}
+      \end{subfigure}\hfill
+      \begin{subfigure}{0.49\textwidth}
+            \includegraphics[width=\linewidth]{pista_instrumental.png}
+            \caption{Instrumental.}
+      \end{subfigure}
+      \caption{Forma de onda con energía RMS y espectrograma de mel de una pista de cuatro géneros.}
+      \label{fig:pistas}
+\end{figure}
+
+\section{Preprocesamiento}
+\label{sec:preprocesamiento}
+
+Todos los pasos que aprenden de los datos viven dentro de un \texttt{Pipeline} de
+scikit-learn~\cite{pedregosa2011} (Figura~\ref{fig:pipeline}). Así, en cada pliegue de la
+validación cruzada se ajustan solo con el entrenamiento de ese pliegue, y no hay fuga de
+información hacia la validación ni hacia la prueba.
+
+\begin{figure}[H]
+      \centering
+      \begin{tikzpicture}[
+            paso/.style={draw=iimasblue, fill=iimasblue!8, rounded corners=2pt, text width=2.55cm,
+                        minimum height=1.7cm, align=center, font=\footnotesize, inner sep=4pt,
+                        execute at begin node={\hyphenpenalty=10000\relax}},
+            opcional/.style={paso, draw=iimaspurple, fill=iimaspurple!8, dashed},
+            final/.style={paso, draw=iimasorange, fill=iimasorange!10},
+            flecha/.style={-{Stealth[length=2mm]}, thick, iimasblue}
+            ]
+            \node[paso] (p1) {\textbf{Imputación}\\[2pt] mediana};
+            \node[paso, right=0.6cm of p1] (p2) {\textbf{Recorte}\\[2pt] percentiles\\ 1 y 99};
+            \node[paso, right=0.6cm of p2] (p3) {\textbf{Escala}\\[2pt] Z-score};
+            \node[opcional, right=0.6cm of p3] (p4) {\textbf{PCA}\\[2pt] 95\,\% de varianza (opcional)};
+            \node[final, right=0.6cm of p4] (p5) {\textbf{Clasificador}\\[2pt] con su malla de búsqueda};
+            \foreach \i/\j in {p1/p2,p2/p3,p3/p4,p4/p5} \draw[flecha] (\i) -- (\j);
+            \node[draw=captiongray, dashed, rounded corners=3pt, inner sep=7pt, fit=(p1)(p5)] (caja) {};
+            \node[anchor=north, font=\footnotesize, text=captiongray] at ([yshift=-2pt]caja.south)
+            {\texttt{Pipeline} ajustado solo con el entrenamiento de cada pliegue};
+      \end{tikzpicture}
+      \caption{Pasos del \texttt{Pipeline}. El cuadro punteado indica que PCA es un hiperparámetro: cada modelo elige si lo usa.}
+      \label{fig:pipeline}
+\end{figure}
+
+\begin{itemize}[leftmargin=*]
+      \item \textbf{Atípicos:} cada variable se recorta a sus percentiles 1 y 99, aprendidos con el entrenamiento (clase \texttt{Recorte}). Se conservan todas las pistas.
+      \item \textbf{Codificación:} todas las variables explicativas son numéricas; solo el género se codifica con \texttt{LabelEncoder}.
+      \item \textbf{Escalamiento:} la estandarización Z-score es indispensable para k-NN, SVM y MLP, que dependen de distancias o de gradientes.
+      \item \textbf{Reducción de dimensión:} PCA con el 95\,\% de la varianza entra como hiperparámetro. Cada modelo elige con validación cruzada entre las 518 variables o los componentes principales.
+\end{itemize}
+
+\textbf{Partición.} Se usa la partición oficial de FMA: las divisiones \texttt{training} y
+\texttt{validation} (7\,200 pistas) para ajustar y la división \texttt{test} (800 pistas) para
+reportar. Ningún artista aparece en dos conjuntos. Si un mismo artista estuviera en
+entrenamiento y en prueba, el modelo podría reconocer al artista y no al género, y las
+métricas saldrían infladas.
+
+\textbf{Validación cruzada.} Cinco pliegues \texttt{StratifiedGroupKFold}: estratificados por
+género y agrupados por artista, para que la validación cruzada respete la misma regla que la
+partición oficial. Los cinco modelos usan exactamente los mismos pliegues.
+
+\section{Modelos}
+
+Se comparan cuatro clasificadores con capacidades distintas y un clasificador de referencia
+que predice al azar respetando la proporción de clases (\texttt{DummyClassifier}
+estratificado), que sirve como piso. Los hiperparámetros se eligen con
+\texttt{GridSearchCV}, maximizando el F1 macro. Las mallas cubren varios órdenes de magnitud,
+y ningún valor elegido quedó en el borde de su malla (Tabla~\ref{tab:hiper}).
+
+\begin{table}[H]
+      \centering
+      \small
+      \rowcolors{2}{rowgray}{white}
+      \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{2.6cm}X>{\raggedright\arraybackslash}p{3.6cm}>{\raggedleft\arraybackslash}p{1.1cm}>{\raggedleft\arraybackslash}p{2.2cm}}
+            \toprule
+            \textbf{Modelo}     & \textbf{Malla}                                                                        & \textbf{Elegido}                 & \textbf{Var.} & \textbf{F1 macro (CV)} \\
+            \midrule
+            Regresión logística & $C \in \{10^{-4}, \ldots, 1\}$ (7 valores)                                            & $C = 0.01$                       & 518           & $0.528 \pm 0.014$      \\
+            k-NN (coseno)       & $k \in \{5, \ldots, 50\}$; pesos uniformes o por distancia                            & $k = 15$, por distancia, con PCA & 185           & $0.434 \pm 0.011$      \\
+            SVM (RBF)           & $C \in \{0.1, \ldots, 100\}$; $\gamma \in \{10^{-4}, \ldots, 0.005\}$                 & $C = 10$, $\gamma = 0.0005$      & 518           & $0.539 \pm 0.007$      \\
+            MLP                 & capas $(128)$, $(256)$, $(512, 128)$; $\alpha \in \{10^{-4}, \ldots, 30\}$            & $(128)$, $\alpha = 3$            & 518           & $0.538 \pm 0.018$      \\
+            Referencia (azar)   & ---                                                                                   & ---                              & 518           & $0.125 \pm 0.004$      \\
+            \bottomrule
+      \end{tabularx}
+      \caption{Mallas, hiperparámetros elegidos, número de variables y F1 macro de validación cruzada (media $\pm$ desviación en 5 pliegues; \texttt{resultados/hiperparametros.csv}).}
+      \label{tab:hiper}
+\end{table}
+
+Solo k-NN mejora con PCA: las variables redundantes distorsionan la similitud coseno, mientras que
+los demás modelos aprovechan las 518 variables. La MLP necesita una regularización L2 fuerte
+($\alpha = 3$): con $\alpha = 10$ su F1 ya baja y con $\alpha = 30$ cae a 0.47.
+
+\section{Evaluación}
+
+\subsection{Protocolo}
+
+\begin{itemize}[leftmargin=*]
+      \item \textbf{Métricas:} accuracy, precisión, recall, F1 macro y ponderado, y AUC-ROC uno contra el resto, en entrenamiento y en prueba; precisión, recall y F1 por género. Las métricas macro son las principales porque las clases están balanceadas y todas pesan lo mismo.
+      \item \textbf{Intervalos:} intervalos de confianza al 95\,\% del accuracy y el F1 macro en prueba con 1\,000 remuestreos bootstrap~\cite{efron1993}.
+      \item \textbf{Comparación entre modelos:} prueba exacta de McNemar~\cite{mcnemar1947} entre cada par de modelos, con corrección de Holm~\cite{holm1979} para las seis comparaciones.
+      \item \textbf{Brecha entre validación y prueba:} cada modelo se reentrena solo con la división \texttt{training} y se mide en \texttt{validation} y en \texttt{test}, para saber si la caída en prueba viene del modelo o del conjunto.
+\end{itemize}
+
+\subsection{Resultados en prueba}
+
+Todos los modelos superan con amplitud a la referencia, cuyo F1 de 0.121 corresponde a
+adivinar entre 8 géneros (Tabla~\ref{tab:metricas}). La MLP obtiene el mejor accuracy y F1
+macro, y la SVM el mejor AUC-ROC. k-NN es el más débil.
+
+\begin{table}[H]
+      \centering
+      \small
+      \rowcolors{2}{rowgray}{white}
+      \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X>{\centering\arraybackslash}p{2.1cm}>{\centering\arraybackslash}p{3.8cm}>{\centering\arraybackslash}p{2.0cm}>{\centering\arraybackslash}p{2.0cm}}
+            \toprule
+            \textbf{Modelo}     & \textbf{Accuracy} & \textbf{F1 macro (IC 95\,\%)} & \textbf{AUC-ROC} & \textbf{F1 entren.} \\
+            \midrule
+            MLP                 & \textbf{0.494}    & \textbf{0.484} (0.451--0.516) & 0.827            & 0.838               \\
+            SVM                 & 0.481             & 0.478 (0.445--0.509)          & \textbf{0.836}   & 0.879               \\
+            Regresión logística & 0.455             & 0.451 (0.419--0.482)          & 0.818            & 0.671               \\
+            k-NN                & 0.404             & 0.402 (0.370--0.432)          & 0.785            & 1.000               \\
+            Referencia (azar)   & 0.121             & 0.121 (0.098--0.142)          & 0.498            & 0.125               \\
+            \bottomrule
+      \end{tabularx}
+      \caption{Desempeño en el conjunto de prueba (800 pistas) y F1 macro en entrenamiento (\texttt{resultados/metricas.csv} e \texttt{intervalos.csv}).}
+      \label{tab:metricas}
+\end{table}
+
+Las curvas ROC y Precision-Recall con promedio micro confirman el orden: la SVM y la MLP casi
+se superponen, la regresión logística queda poco abajo y k-NN se separa de las tres
+(Figura~\ref{fig:curvas}).
+
+\begin{figure}[H]
+      \centering
+      \begin{subfigure}{0.49\textwidth}
+            \includegraphics[width=\linewidth]{roc.png}
+            \caption{Curvas ROC.}
+      \end{subfigure}\hfill
+      \begin{subfigure}{0.49\textwidth}
+            \includegraphics[width=\linewidth]{precision_recall.png}
+            \caption{Curvas Precision-Recall.}
+      \end{subfigure}
+      \caption{Curvas con promedio micro de todos los modelos en prueba.}
+      \label{fig:curvas}
+\end{figure}
+
+\subsection{¿Son reales las diferencias?}
+
+Los intervalos de la MLP, la SVM y la regresión logística se traslapan, así que hace falta
+una prueba pareada. La prueba de McNemar compara, pista por pista, en cuántas acierta solo
+uno de los dos modelos (Tabla~\ref{tab:mcnemar}).
+
+\begin{table}[H]
+      \centering
+      \small
+      \rowcolors{2}{rowgray}{white}
+      \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X>{\centering\arraybackslash}p{2.2cm}>{\centering\arraybackslash}p{2.2cm}>{\centering\arraybackslash}p{1.8cm}>{\centering\arraybackslash}p{1.8cm}>{\centering\arraybackslash}p{2.1cm}}
+            \toprule
+            \textbf{Par (A frente a B)}         & \textbf{Solo A acierta} & \textbf{Solo B acierta} & \textbf{$p$} & \textbf{$p$ Holm} & \textbf{Signif.} \\
+            \midrule
+            MLP frente a SVM                    & 63                      & 53                      & 0.404        & 0.404             & No                     \\
+            SVM frente a regresión logística    & 60                      & 39                      & 0.044        & 0.088             & No                     \\
+            MLP frente a regresión logística    & 73                      & 42                      & 0.005        & 0.020             & Sí                     \\
+            Regresión logística frente a k-NN   & 144                     & 103                     & 0.011        & 0.032             & Sí                     \\
+            SVM frente a k-NN                   & 150                     & 88                      & $<0.001$     & $<0.001$          & Sí                     \\
+            MLP frente a k-NN                   & 158                     & 86                      & $<0.001$     & $<0.001$          & Sí                     \\
+            \bottomrule
+      \end{tabularx}
+      \caption{Prueba exacta de McNemar entre pares de modelos, con corrección de Holm (\texttt{resultados/mcnemar.csv}).}
+      \label{tab:mcnemar}
+\end{table}
+
+La MLP y la SVM comparten el primer lugar: su diferencia no es significativa ($p = 0.40$).
+La MLP sí supera a la regresión logística, y k-NN es significativamente peor que los otros
+tres modelos. La diferencia entre la SVM y la regresión logística desaparece al corregir por
+multiplicidad.
+
+\subsection{Brecha entre validación y prueba}
+
+El F1 de validación cruzada ($\approx 0.53$) es unos 5 puntos mayor que el de prueba
+($\approx 0.48$) en todos los modelos. Para saber si esa caída es sobreajuste a la validación
+cruzada, cada modelo se reentrenó solo con la división \texttt{training} y se midió en las
+divisiones \texttt{validation} y \texttt{test} de FMA (Tabla~\ref{tab:brecha}).
+
+\begin{table}[H]
+      \centering
+      \small
+      \rowcolors{2}{rowgray}{white}
+      \begin{tabularx}{0.8\textwidth}{>{\raggedright\arraybackslash}X>{\centering\arraybackslash}p{2.6cm}>{\centering\arraybackslash}p{2.2cm}>{\centering\arraybackslash}p{2.2cm}}
+            \toprule
+            \textbf{Modelo}     & \textbf{F1 \texttt{validation}} & \textbf{F1 \texttt{test}} & \textbf{Diferencia} \\
+            \midrule
+            Regresión logística & 0.537                           & 0.467                     & 0.070               \\
+            k-NN                & 0.467                           & 0.411                     & 0.056               \\
+            SVM                 & 0.542                           & 0.477                     & 0.065               \\
+            MLP                 & 0.562                           & 0.476                     & 0.087               \\
+            \bottomrule
+      \end{tabularx}
+      \caption{F1 macro en las divisiones oficiales, entrenando solo con \texttt{training} (\texttt{resultados/validacion\_prueba.csv}).}
+      \label{tab:brecha}
+\end{table}
+
+Con los mismos datos de entrenamiento, los cuatro modelos pierden de 6 a 9 puntos al pasar
+de \texttt{validation} a \texttt{test}. La caída viene del conjunto de prueba oficial, que es
+más difícil, y no de un sobreajuste a la validación cruzada.
+
+\subsection{Desempeño por género}
+
+Hip-Hop y Rock son los géneros que mejor se reconocen (Tabla~\ref{tab:generos}). Folk es el
+más difícil: su F1 queda entre 0.11 y 0.26, y con la regresión logística y la MLP es menor
+que el de la referencia al azar (0.157). Pop y Experimental son categorías amplias que se
+confunden con los demás géneros.
+
+\begin{table}[H]
+      \centering
+      \small
+      \rowcolors{2}{rowgray}{white}
+      \begin{tabularx}{0.9\textwidth}{>{\raggedright\arraybackslash}X>{\centering\arraybackslash}p{2.4cm}>{\centering\arraybackslash}p{1.6cm}>{\centering\arraybackslash}p{1.6cm}>{\centering\arraybackslash}p{1.6cm}}
+            \toprule
+            \textbf{Género} & \textbf{Reg. logística} & \textbf{k-NN}  & \textbf{SVM}   & \textbf{MLP}   \\
+            \midrule
+            Hip-Hop         & 0.683                   & 0.556          & 0.695          & \textbf{0.735} \\
+            Rock            & 0.593                   & \textbf{0.632} & 0.602          & 0.595          \\
+            International   & 0.470                   & 0.406          & 0.550          & \textbf{0.569} \\
+            Electronic      & \textbf{0.569}          & 0.479          & 0.544          & 0.535          \\
+            Instrumental    & 0.459                   & 0.354          & 0.484          & \textbf{0.540} \\
+            Pop             & 0.343                   & 0.248          & \textbf{0.425} & 0.383          \\
+            Experimental    & \textbf{0.383}          & 0.284          & 0.355          & \textbf{0.383} \\
+            Folk            & 0.110                   & \textbf{0.258} & 0.166          & 0.132          \\
+            \bottomrule
+      \end{tabularx}
+      \caption{F1 por género en prueba; en negritas el mejor modelo de cada género (\texttt{resultados/metricas\_por\_genero.csv}).}
+      \label{tab:generos}
+\end{table}
+
+La matriz de confusión de la MLP muestra a dónde van los errores (Figura~\ref{fig:confusion}).
+Folk se reparte entre Pop, Experimental e International y solo acierta el 11\,\% de sus
+pistas; Pop atrae pistas de casi todos los géneros, y Rock se confunde sobre todo con Pop.
+
+\begin{figure}[H]
+      \centering
+      \includegraphics[width=0.62\textwidth]{confusion_mlp.png}
+      \caption{Matriz de confusión normalizada por fila de la MLP en prueba.}
+      \label{fig:confusion}
+\end{figure}
+
+\section{Sesgo y varianza}
+
+Las curvas de aprendizaje usan la misma validación cruzada que el ajuste. La descomposición
+de la pérdida 0-1 sigue a Domingos~\cite{domingos2000} con 10 remuestreos bootstrap: el
+sesgo es el error de la predicción más frecuente entre los 10 modelos e incluye el ruido
+irreducible, y la varianza es la fracción de predicciones que se apartan de esa predicción
+más frecuente. Estas cantidades se miden en prueba solo como diagnóstico, después de elegir
+los modelos; ninguna decisión de ajuste depende de ellas.
+
+\begin{table}[H]
+      \centering
+      \small
+      \rowcolors{2}{rowgray}{white}
+      \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X>{\centering\arraybackslash}p{1.8cm}>{\centering\arraybackslash}p{1.8cm}>{\centering\arraybackslash}p{1.5cm}>{\centering\arraybackslash}p{1.4cm}>{\centering\arraybackslash}p{1.4cm}>{\centering\arraybackslash}p{1.9cm}}
+            \toprule
+            \textbf{Modelo}     & \textbf{F1 entren.} & \textbf{F1 valid.} & \textbf{Brecha} & \textbf{Error} & \textbf{Sesgo} & \textbf{Varianza} \\
+            \midrule
+            Regresión logística & 0.684               & 0.528              & 0.156           & 0.560          & 0.543          & 0.182             \\
+            k-NN                & 1.000               & 0.434              & 0.566           & 0.614          & 0.599          & 0.240             \\
+            SVM                 & 0.890               & 0.539              & 0.351           & 0.538          & 0.525          & 0.200             \\
+            MLP                 & 0.838               & 0.541              & 0.297           & 0.543          & 0.521          & 0.213             \\
+            \bottomrule
+      \end{tabularx}
+      \caption{Brecha entre entrenamiento y validación cruzada, y descomposición de la pérdida 0-1 (\texttt{resultados/sesgo\_varianza.csv}).}
+      \label{tab:sesgo}
+\end{table}
+
+\begin{itemize}[leftmargin=*]
+      \item \textbf{Varianza.} Todos los modelos salvo la regresión logística ajustan muy bien el entrenamiento (F1 de 0.84 a 1.00) y pierden de 30 a 57 puntos en validación. La regularización fuerte de la MLP reduce su brecha a 30 puntos, la menor después de la regresión logística. Las curvas de aprendizaje muestran que la validación sigue subiendo poco a poco con más pistas (Figura~\ref{fig:aprendizaje}), así que más datos ayudarían.
+      \item \textbf{Sesgo.} El sesgo, de 0.52 a 0.60, pesa más que la varianza. Las características precalculadas no separan bien géneros como Experimental, Folk y Pop. La regresión logística, lineal, es la única que tampoco ajusta bien el entrenamiento.
+\end{itemize}
+
+\begin{figure}[H]
+      \centering
+      \begin{subfigure}{0.49\textwidth}
+            \includegraphics[width=\linewidth]{aprendizaje_mlp.png}
+            \caption{MLP.}
+      \end{subfigure}\hfill
+      \begin{subfigure}{0.49\textwidth}
+            \includegraphics[width=\linewidth]{aprendizaje_svm.png}
+            \caption{SVM.}
+      \end{subfigure}\\[6pt]
+      \begin{subfigure}{0.49\textwidth}
+            \includegraphics[width=\linewidth]{aprendizaje_regresion_logistica.png}
+            \caption{Regresión logística.}
+      \end{subfigure}\hfill
+      \begin{subfigure}{0.49\textwidth}
+            \includegraphics[width=\linewidth]{aprendizaje_k_nn.png}
+            \caption{k-NN.}
+      \end{subfigure}
+      \caption{Curvas de aprendizaje: F1 macro en entrenamiento y en validación cruzada según el número de pistas.}
+      \label{fig:aprendizaje}
+\end{figure}
+
+\section{Recomendación por similitud acústica}
+
+El recomendador reutiliza el preprocesamiento: para cada pista de prueba, busca entre las
+7\,200 pistas de entrenamiento las más parecidas por similitud coseno en el espacio
+estandarizado (Figura~\ref{fig:recomendacion}). El género no interviene en la búsqueda; solo
+sirve para medir. La precisión@$k$ es la fracción de las $k$ recomendaciones que comparten
+género con la consulta.
+
+\begin{figure}[H]
+      \centering
+      \begin{tikzpicture}[
+            paso/.style={draw=iimasblue, fill=iimasblue!8, rounded corners=2pt, text width=2.7cm,
+                        minimum height=1.7cm, align=center, font=\footnotesize, inner sep=4pt,
+                        execute at begin node={\hyphenpenalty=10000\relax}},
+            medida/.style={paso, draw=iimasorange, fill=iimasorange!10},
+            flecha/.style={-{Stealth[length=2mm]}, thick, iimasblue}
+            ]
+            \node[paso] (r1) {\textbf{Consulta}\\[2pt] una pista de prueba};
+            \node[paso, right=0.45cm of r1] (r2) {\textbf{Espacio}\\[2pt] 518 variables estandarizadas};
+            \node[paso, right=0.45cm of r2] (r3) {\textbf{Similitud}\\[2pt] coseno contra 7\,200 pistas};
+            \node[paso, right=0.45cm of r3] (r4) {\textbf{Top-\textit{k}}\\[2pt] vecinos más parecidos};
+            \node[medida, right=0.45cm of r4] (r5) {\textbf{Precisión@\textit{k}}\\[2pt] mismo género que la consulta};
+            \foreach \i/\j in {r1/r2,r2/r3,r3/r4,r4/r5} \draw[flecha] (\i) -- (\j);
+      \end{tikzpicture}
+      \caption{Flujo de la recomendación y su evaluación.}
+      \label{fig:recomendacion}
+\end{figure}
+
+\begin{table}[H]
+      \centering
+      \small
+      \rowcolors{2}{rowgray}{white}
+      \begin{tabularx}{0.62\textwidth}{>{\raggedright\arraybackslash}X>{\centering\arraybackslash}p{2.2cm}>{\centering\arraybackslash}p{2.4cm}}
+            \toprule
+            \textbf{Medida}          & \textbf{Valor} & \textbf{Veces el azar} \\
+            \midrule
+            Precisión@5              & 0.327          & 2.6                    \\
+            Precisión@10             & 0.320          & 2.6                    \\
+            Precisión@20             & 0.306          & 2.5                    \\
+            Azar (1 de 8 géneros)    & 0.125          & 1.0                    \\
+            \bottomrule
+      \end{tabularx}
+      \caption{Coherencia de género de las recomendaciones (\texttt{resultados/recomendacion.csv}).}
+      \label{tab:recomendacion}
+\end{table}
+
+Con $k = 5$, un tercio de las recomendaciones comparte género con la consulta, 2.6 veces más
+que el azar (Tabla~\ref{tab:recomendacion}). Es una vara exigente: como las recomendaciones
+salen de pistas de entrenamiento, ninguna es del mismo artista que la consulta, así que el
+sistema acierta con música parecida y no con otra canción del mismo artista. La precisión baja
+poco al aumentar $k$, lo que indica que la coherencia no depende solo del vecino más cercano.
+
+\section{Limitaciones}
+
+\begin{table}[H]
+      \centering
+      \small
+      \rowcolors{2}{rowgray}{white}
+      \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{4.4cm}X}
+            \toprule
+            \textbf{Limitación}           & \textbf{Consecuencia}                                                                                                        \\
+            \midrule
+            El género como vara           & La precisión@$k$ mide coherencia de género, no gusto ni similitud percibida. No hubo evaluación con oyentes.                 \\
+            Una sola etiqueta por pista   & La música real suele mezclar géneros, pero cada pista tiene un único género principal; eso limita lo que el modelo aprende.  \\
+            Características fijas         & Se usan las 518 precalculadas de FMA, sin poder cambiar cómo se resume el audio.                                             \\
+            Prueba más difícil            & La caída de 6 a 9 puntos se atribuye al conjunto de prueba, pero no se comprobó con un experimento aparte.                    \\
+            Sesgo con ruido               & El sesgo medido incluye el ruido irreducible, y la descomposición usa solo 10 remuestreos: es una estimación gruesa.          \\
+            Alcance                       & Solo \texttt{fma\_small}: 8\,000 pistas y 8 géneros balanceados. No se sabe cómo escalaría a catálogos reales.             \\
+            \bottomrule
+      \end{tabularx}
+      \caption{Limitaciones del estudio.}
+      \label{tab:limitaciones}
+\end{table}
+
+\section{Conclusiones}
+
+\begin{enumerate}[leftmargin=*]
+      \item \textbf{El género puede predecirse a partir de la firma acústica, con límites.} La MLP y la SVM alcanzan un F1 macro cercano a 0.48 y un AUC-ROC de 0.83, frente a 0.12 y 0.50 del azar. Su diferencia no es significativa; k-NN es claramente el peor.
+      \item \textbf{La evaluación es honesta.} La partición por artista y el \texttt{Pipeline} sin fugas producen métricas más bajas, pero reales: miden la capacidad de reconocer el género en artistas que el modelo no vio.
+      \item \textbf{El techo está en la representación.} El sesgo domina sobre la varianza, y Folk, Pop y Experimental no se separan con estas características, sin importar el modelo.
+      \item \textbf{El espacio sirve para recomendar.} La similitud coseno recomienda pistas del mismo género 2.6 veces más que el azar, sin usar género ni artista.
+\end{enumerate}
+
+\textbf{Trabajo futuro.} Usar el subconjunto \texttt{fma\_medium} para reducir la varianza;
+aprender las características directamente de los espectrogramas para reducir el sesgo; y
+probar una red de Hopfield con un prototipo binarizado por género.
+
+\QED
+
+\addcontentsline{toc}{section}{Referencias}
+\begin{thebibliography}{99}
+      \bibitem{defferrard2017}
+      M. Defferrard, K. Benzi, P. Vandergheynst y X. Bresson, \emph{FMA: A Dataset for Music Analysis}, Proceedings of the 18th International Society for Music Information Retrieval Conference (ISMIR), 2017. \url{https://github.com/mdeff/fma}.
+
+      \bibitem{mcfee2015}
+      B. McFee, C. Raffel, D. Liang, D. P. W. Ellis, M. McVicar, E. Battenberg y O. Nieto, \emph{librosa: Audio and Music Signal Analysis in Python}, Proceedings of the 14th Python in Science Conference, 18--25, 2015.
+
+      \bibitem{repo2026}
+      E. A. Briones Sánchez, C. F. Esteva Gallegos e I. Munive Ramírez, \emph{acoustic-recommendation}, repositorio de GitHub. \url{https://github.com/Garp02/acoustic-recommendation}. Consultado el 30 de noviembre de 2026.
+
+      \bibitem{pedregosa2011}
+      F. Pedregosa et al., \emph{Scikit-learn: Machine Learning in Python}, Journal of Machine Learning Research, 12, 2825--2830, 2011.
+
+      \bibitem{efron1993}
+      B. Efron y R. J. Tibshirani, \emph{An Introduction to the Bootstrap}, Chapman \& Hall, 1993.
+
+      \bibitem{mcnemar1947}
+      Q. McNemar, \emph{Note on the sampling error of the difference between correlated proportions or percentages}, Psychometrika, 12(2), 153--157, 1947.
+
+      \bibitem{holm1979}
+      S. Holm, \emph{A simple sequentially rejective multiple test procedure}, Scandinavian Journal of Statistics, 6(2), 65--70, 1979.
+
+      \bibitem{domingos2000}
+      P. Domingos, \emph{A unified bias-variance decomposition and its applications}, Proceedings of the 17th International Conference on Machine Learning (ICML), 231--238, 2000.
+\end{thebibliography}
