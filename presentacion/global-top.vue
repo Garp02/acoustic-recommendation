@@ -12,7 +12,7 @@ const mostrar = computed(() => {
 <template>
   <div v-if="mostrar" class="pie">
     <div class="texto">
-      <span>MOTOR DE RECOMENDACIÓN ACÚSTICA · fma_small</span>
+      <span>CLASIFICACIÓN DE GÉNERO MUSICAL Y RECOMENDACIÓN POR SIMILITUD ACÚSTICA - fma_small</span>
       <span>{{ currentPage }}</span>
     </div>
     <div class="franja" />

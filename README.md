@@ -1,4 +1,4 @@
-# Motor de Recomendación Acústica
+# Clasificación de género musical y recomendación por similitud acústica
 
 Autor(es):
 

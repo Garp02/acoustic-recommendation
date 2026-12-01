@@ -1,6 +1,6 @@
 ---
 theme: default
-title: Motor de Recomendación Acústica
+title: Clasificación de género musical y recomendación por similitud acústica
 info: |
   Clasificación de género y recomendación por similitud acústica con fma_small.
   Presentación de 10 minutos.
@@ -13,16 +13,16 @@ layout: center
 class: portada
 ---
 
-<div class="etiqueta">Machine Learning · Proyecto final</div>
+<div class="etiqueta">Machine Learning - Proyecto final</div>
 
-# Motor de Recomendación Acústica
+# Clasificación de género musical y recomendación por similitud acústica
 
-<p class="subtitulo">Recomendar música por cómo suena, no por su género ni su artista.</p>
+<p class="subtitulo">Predecir el género y encontrar pistas parecidas solo a partir de cómo suenan.</p>
 
 <Onda class="onda" />
 
 <div class="autores">
-<b>Briones Sánchez Erick Alan</b> · <b>Esteva Gallegos Carlos Fabián</b> · <b>Munive Ramírez Ibrahim</b>
+<b>Briones Sánchez Erick Alan</b> - <b>Esteva Gallegos Carlos Fabián</b> - <b>Munive Ramírez Ibrahim</b>
 </div>
 
 <!--
@@ -60,7 +60,7 @@ Las barras de colores son una pista, y cada color es uno de los 8 géneros del p
 
 </div>
 <div>
-<div class="cuadro"><img src="/img/pista_rock.png" /></div>
+<div class="cuadro lienzo"><Pista genero="Rock" color="#17becf" completa /></div>
 <p class="chico suave" style="text-align:center">Forma de onda y espectrograma de una pista de Rock</p>
 </div>
 </div>
@@ -158,28 +158,39 @@ Lo planteamos como clasificación multiclase y reutilizamos el espacio para reco
 
 </div>
 <div class="figura">
-<div class="cuadro"><img src="/img/correlacion.png" /></div>
+<div class="cuadro lienzo"><Grafica tipo="correlacion" /></div>
 <p class="chico suave">Correlación entre familias. Muchas variables están casi duplicadas (|r| &gt; 0.95): por eso PCA entra como hiperparámetro.</p>
 </div>
 </div>
 ---
 
-# Una pista de cada género
+# Una pista de cada género - 1 de 2
 
 <span class="respaldo">Respaldo</span>
 
 <div class="galeria">
-<div class="miniatura"><img src="/img/pista_electronic.png" /><div class="etiqueta-g"><i class="punto" style="background:#1f77b4"></i>Electronic</div></div>
-<div class="miniatura"><img src="/img/pista_experimental.png" /><div class="etiqueta-g"><i class="punto" style="background:#ff7f0e"></i>Experimental</div></div>
-<div class="miniatura"><img src="/img/pista_folk.png" /><div class="etiqueta-g"><i class="punto" style="background:#2ca02c"></i>Folk</div></div>
-<div class="miniatura"><img src="/img/pista_hip-hop.png" /><div class="etiqueta-g"><i class="punto" style="background:#d62728"></i>Hip-Hop</div></div>
-<div class="miniatura"><img src="/img/pista_instrumental.png" /><div class="etiqueta-g"><i class="punto" style="background:#9467bd"></i>Instrumental</div></div>
-<div class="miniatura"><img src="/img/pista_international.png" /><div class="etiqueta-g"><i class="punto" style="background:#8c564b"></i>International</div></div>
-<div class="miniatura"><img src="/img/pista_pop.png" /><div class="etiqueta-g"><i class="punto" style="background:#e377c2"></i>Pop</div></div>
-<div class="miniatura"><img src="/img/pista_rock.png" /><div class="etiqueta-g"><i class="punto" style="background:#17becf"></i>Rock</div></div>
+<div class="miniatura"><div class="etiqueta-g"><i class="punto" style="background:#1f77b4"></i>Electronic</div><Pista genero="Electronic" color="#1f77b4" /></div>
+<div class="miniatura"><div class="etiqueta-g"><i class="punto" style="background:#ff7f0e"></i>Experimental</div><Pista genero="Experimental" color="#ff7f0e" /></div>
+<div class="miniatura"><div class="etiqueta-g"><i class="punto" style="background:#2ca02c"></i>Folk</div><Pista genero="Folk" color="#2ca02c" /></div>
+<div class="miniatura"><div class="etiqueta-g"><i class="punto" style="background:#d62728"></i>Hip-Hop</div><Pista genero="Hip-Hop" color="#d62728" /></div>
 </div>
 
-<p class="chico suave" style="margin-top:0.7rem">Forma de onda, energía RMS y espectrograma de mel de una pista por género, elegida con semilla fija.</p>
+<p class="chico suave" style="margin-top:0.7rem">Forma de onda con energía RMS (línea blanca) y espectrograma de mel de una pista por género, elegida con semilla fija.</p>
+
+---
+
+# Una pista de cada género - 2 de 2
+
+<span class="respaldo">Respaldo</span>
+
+<div class="galeria">
+<div class="miniatura"><div class="etiqueta-g"><i class="punto" style="background:#9467bd"></i>Instrumental</div><Pista genero="Instrumental" color="#9467bd" /></div>
+<div class="miniatura"><div class="etiqueta-g"><i class="punto" style="background:#8c564b"></i>International</div><Pista genero="International" color="#8c564b" /></div>
+<div class="miniatura"><div class="etiqueta-g"><i class="punto" style="background:#e377c2"></i>Pop</div><Pista genero="Pop" color="#e377c2" /></div>
+<div class="miniatura"><div class="etiqueta-g"><i class="punto" style="background:#17becf"></i>Rock</div><Pista genero="Rock" color="#17becf" /></div>
+</div>
+
+<p class="chico suave" style="margin-top:0.7rem">Forma de onda con energía RMS (línea blanca) y espectrograma de mel de una pista por género, elegida con semilla fija.</p>
 
 ---
 
@@ -199,13 +210,13 @@ Lo planteamos como clasificación multiclase y reutilizamos el espacio para reco
 <h3 style="margin-top: 1.3rem">Partición oficial de FMA, sin artistas repetidos</h3>
 
 <div class="reparto">
-<div class="entrena">Entrenamiento + validación · 7 200 pistas</div>
-<div class="prueba">Prueba · 800</div>
+<div class="entrena">Entrenamiento + validación - 7 200 pistas</div>
+<div class="prueba">Prueba - 800</div>
 </div>
 
 <div class="rejilla c2" style="margin-top: 0.9rem">
 <div class="tarjeta lateral"><h4>Por qué separar por artista</h4><div class="detalle">Las pistas de un mismo artista suenan parecido. Si se repartieran entre conjuntos, el modelo acertaría reconociendo al artista y no al género.</div></div>
-<div class="tarjeta lateral" style="border-left-color: var(--violeta)"><h4>Validación cruzada agrupada</h4><div class="detalle">5 pliegues <code>StratifiedGroupKFold</code> por artista, iguales para todos los modelos. Métrica: F1 macro. Semilla 43.</div></div>
+<div class="tarjeta lateral" style="border-left-color: var(--violeta)"><h4>Validación cruzada agrupada</h4><div class="detalle">5 pliegues <code>StratifiedGroupKFold</code> por artista, iguales para todos los modelos. Métrica: F1 macro. Semilla 2049.</div></div>
 </div>
 
 <!--
@@ -225,7 +236,7 @@ Usamos la partición oficial de FMA, que no repite artistas. Eso baja las métri
 <div class="tarjeta" style="border-top: 3px solid #e879f9"><h4>Por género</h4><div class="detalle">Precisión, recall y F1 de cada género, más una curva ROC uno contra el resto por modelo.</div></div>
 <div class="tarjeta" style="border-top: 3px solid #fb923c"><h4>Intervalos</h4><div class="detalle">IC al 95 % del accuracy y del F1 macro, con 1 000 remuestreos bootstrap de las pistas de prueba.</div></div>
 <div class="tarjeta" style="border-top: 3px solid #4ade80"><h4>Comparación</h4><div class="detalle">Prueba exacta de McNemar entre cada par de modelos, con corrección de Holm por comparaciones múltiples.</div></div>
-<div class="tarjeta" style="border-top: 3px solid #f87171"><h4>Reproducibilidad</h4><div class="detalle">Semilla 43 en los pliegues, los modelos, los remuestreos y la elección de pistas de ejemplo.</div></div>
+<div class="tarjeta" style="border-top: 3px solid #f87171"><h4>Reproducibilidad</h4><div class="detalle">Semilla 2049 en los pliegues, los modelos, los remuestreos y la elección de pistas de ejemplo.</div></div>
 </div>
 
 ---
@@ -326,7 +337,7 @@ Las diferencias en validación cruzada ya anticipan quién gana. Más tiempo no 
 <div class="rejilla c2" style="grid-template-columns: 1.55fr 1fr; gap: 1.6rem">
 <div>
 
-<h3>F1 macro · IC 95 % bootstrap</h3>
+<h3>F1 macro - IC 95 % bootstrap</h3>
 
 <Barra nombre="MLP" :valor="0.484" :bajo="0.451" :alto="0.516" color="#22d3ee" />
 <Barra nombre="SVM" :valor="0.478" :bajo="0.445" :alto="0.509" color="#818cf8" />
@@ -334,7 +345,7 @@ Las diferencias en validación cruzada ya anticipan quién gana. Más tiempo no 
 <Barra nombre="k-NN" :valor="0.402" :bajo="0.370" :alto="0.432" color="#fb923c" />
 <Barra nombre="Azar" :valor="0.121" :bajo="0.098" :alto="0.142" color="#64748b" />
 
-<p class="chico suave" style="margin-top:0.8rem">Accuracy: MLP 0.494 · SVM 0.481 · Reg. logística 0.455 · k-NN 0.404<br>AUC-ROC: SVM 0.836 · MLP 0.827 · Reg. logística 0.818 · k-NN 0.785</p>
+<p class="chico suave" style="margin-top:0.8rem">Accuracy: MLP 0.494 - SVM 0.481 - Reg. logística 0.455 - k-NN 0.404<br>AUC-ROC: SVM 0.836 - MLP 0.827 - Reg. logística 0.818 - k-NN 0.785</p>
 
 </div>
 <div>
@@ -361,8 +372,8 @@ Las rayas blancas son los intervalos de confianza: MLP y SVM no se distinguen.
 <span class="respaldo">Respaldo</span>
 
 <div class="rejilla c2">
-<div class="figura"><div class="cuadro"><img src="/img/roc.png" /></div></div>
-<div class="figura"><div class="cuadro"><img src="/img/precision_recall.png" /></div></div>
+<div class="figura"><h3>Curva ROC - promedio micro</h3><Grafica tipo="roc" /></div>
+<div class="figura"><h3>Precision-Recall - promedio micro</h3><Grafica tipo="precision_recall" /></div>
 </div>
 
 <p class="chico suave" style="margin-top:0.6rem">Promedio micro de todos los modelos sobre el conjunto de prueba. La SVM tiene el mayor AUC (0.839) y la MLP la mayor precisión promedio (AP = 0.512).</p>
@@ -374,7 +385,7 @@ Las rayas blancas son los intervalos de confianza: MLP y SVM no se distinguen.
 <div class="rejilla c2" style="gap: 1.6rem">
 <div>
 
-<h3>Prueba de McNemar · valor p con Holm</h3>
+<h3>Prueba de McNemar - valor p con Holm</h3>
 
 <table class="calor">
 <thead><tr><th></th><th class="v">k-NN</th><th class="v">SVM</th><th class="v">MLP</th></tr></thead>
@@ -456,9 +467,9 @@ Pop y Experimental son categorías tan amplias que se mezclan con otras. Esto pr
 
 <span class="respaldo">Respaldo</span>
 
-<div class="rejilla c2" style="grid-template-columns: 1fr 1fr 0.9fr; gap: 1rem">
-<div class="figura"><div class="cuadro"><img src="/img/confusion_mlp.png" /></div></div>
-<div class="figura"><div class="cuadro"><img src="/img/roc_clases_mlp.png" /></div></div>
+<div class="rejilla c2" style="grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 0.75fr); gap: 1.1rem">
+<div class="figura"><h3>Matriz de confusión</h3><Grafica tipo="confusion" /></div>
+<div class="figura"><h3>ROC por género - AUC</h3><Grafica tipo="roc_generos" /></div>
 <div>
 
 <div class="tarjeta lateral" style="margin-bottom:0.6rem"><div class="detalle"><b style="color:#fff">Hip-Hop:</b> 79 % de las pistas bien clasificadas y AUC de 0.941.</div></div>
@@ -479,13 +490,13 @@ Pop y Experimental son categorías tan amplias que se mezclan con otras. Esto pr
 
 <h3>F1: entrenamiento vs. validación</h3>
 
-<Barra nombre="Reg. logística · entren." :valor="0.684" color="#e879f9" :max="1" />
+<Barra nombre="Reg. logística - entren." :valor="0.684" color="#e879f9" :max="1" />
 <Barra nombre="validación" :valor="0.528" color="#7c3a86" :max="1" />
-<Barra nombre="k-NN · entren." :valor="1.0" color="#fb923c" :max="1" />
+<Barra nombre="k-NN - entren." :valor="1.0" color="#fb923c" :max="1" />
 <Barra nombre="validación" :valor="0.434" color="#8a4e1d" :max="1" />
-<Barra nombre="SVM · entren." :valor="0.890" color="#818cf8" :max="1" />
+<Barra nombre="SVM - entren." :valor="0.890" color="#818cf8" :max="1" />
 <Barra nombre="validación" :valor="0.539" color="#464b87" :max="1" />
-<Barra nombre="MLP · entren." :valor="0.838" color="#22d3ee" :max="1" />
+<Barra nombre="MLP - entren." :valor="0.838" color="#22d3ee" :max="1" />
 <Barra nombre="validación" :valor="0.541" color="#137083" :max="1" />
 
 </div>
@@ -510,8 +521,8 @@ Es decir, el techo lo pone la representación, no el algoritmo. La validación s
 <span class="respaldo">Respaldo</span>
 
 <div class="rejilla c2">
-<div class="figura"><div class="cuadro"><img src="/img/aprendizaje_svm.png" /></div></div>
-<div class="figura"><div class="cuadro"><img src="/img/aprendizaje_mlp.png" /></div></div>
+<div class="figura"><h3>SVM</h3><Grafica tipo="aprendizaje" modelo="SVM" /></div>
+<div class="figura"><h3>MLP</h3><Grafica tipo="aprendizaje" modelo="MLP" /></div>
 </div>
 
 <div class="rejilla c2" style="margin-top: 0.8rem">
