@@ -9,12 +9,9 @@ import matplotlib.pyplot as plt
 from matplotlib.colors import LinearSegmentedColormap
 
 from pathlib import Path
+from src.configuracion import semilla, data, audio, figuras
 
-semilla = 43
-data = 'data/fma_metadata/'
-audio = 'data/fma_small/'
 url = 'https://os.unil.cloud.switch.ch/fma/fma_metadata.zip'
-figuras = 'img/'
 small = 'small'
 frecuencia = 22050
 duracion = 30

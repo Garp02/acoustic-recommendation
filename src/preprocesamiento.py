@@ -6,7 +6,7 @@ from sklearn.pipeline import Pipeline
 from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.preprocessing import LabelEncoder, StandardScaler
 from sklearn.model_selection import StratifiedGroupKFold
-from eda import semilla
+from src.configuracion import semilla
 
 pliegues = 5
 inferior = 0.01
@@ -72,7 +72,7 @@ def validacion_cruzada(pliegues: int = pliegues, seed: int = semilla) -> Stratif
 def main() -> dict[str, object]:
 
     """Construye la partición del subconjunto e imprime sus tamaños y balance de clases."""
-    from eda import cargar_datos, filtrar_subconjunto
+    from src.eda import cargar_datos, filtrar_subconjunto
 
     tracks, features = cargar_datos()
     X, generos = filtrar_subconjunto(tracks, features)

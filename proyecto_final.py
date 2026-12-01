@@ -4,17 +4,11 @@ import pandas as pd
 
 from pathlib import Path
 
-import eda
-import modelos
-import evaluacion
-import recomendacion
-import preprocesamiento
-import sesgo_varianza
-
-resultados = 'resultados/'
+from src import eda, modelos, evaluacion, recomendacion, preprocesamiento, sesgo_varianza
+from src.configuracion import semilla, resultados
 
 
-def fijar_semilla(seed: int = eda.semilla) -> None:
+def fijar_semilla(seed: int = semilla) -> None:
     """Fija las semillas de Python y NumPy; cada modelo recibe además su propio random_state."""
     random.seed(seed)
     np.random.seed(seed)

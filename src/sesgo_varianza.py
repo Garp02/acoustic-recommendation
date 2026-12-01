@@ -7,9 +7,10 @@ from joblib import Parallel, delayed
 from sklearn.base import clone
 from sklearn.pipeline import Pipeline
 from sklearn.model_selection import learning_curve
-from evaluacion import nombre_archivo
-from modelos import sin_probabilidades
-from preprocesamiento import semilla, validacion_cruzada
+from src.evaluacion import nombre_archivo
+from src.modelos import sin_probabilidades
+from src.configuracion import semilla, figuras, resultados
+from src.preprocesamiento import validacion_cruzada
 
 metrica = 'f1_macro'
 tamanos = np.linspace(0.1, 1.0, 5)
@@ -17,8 +18,6 @@ rondas = 10
 brecha_maxima = 0.10
 minimo_entrenamiento = 0.70
 nucleos = -1
-figuras = 'img/'
-resultados = 'resultados/'
 
 
 def curva_aprendizaje(modelo: Pipeline, particion: dict[str, object], seed: int = semilla) -> dict[str, np.ndarray]:

@@ -4,10 +4,10 @@ import pandas as pd
 from pathlib import Path
 from sklearn.pipeline import Pipeline
 from sklearn.metrics.pairwise import cosine_similarity
-from preprocesamiento import semilla, construir_preprocesador
+from src.configuracion import semilla, resultados
+from src.preprocesamiento import construir_preprocesador
 
 valores_k = [5, 10, 20]
-resultados = 'resultados/'
 
 
 def similitudes(particion: dict[str, object]) -> tuple[np.ndarray, Pipeline]:
@@ -59,8 +59,8 @@ def evaluar_recomendaciones(particion: dict[str, object], generos: np.ndarray, s
 def main() -> pd.Series:
 
     """Evalúa las recomendaciones por similitud coseno sobre la partición oficial."""
-    from eda import cargar_datos, filtrar_subconjunto
-    from preprocesamiento import codificar_etiquetas, particionar
+    from src.eda import cargar_datos, filtrar_subconjunto
+    from src.preprocesamiento import codificar_etiquetas, particionar
 
     tracks, features = cargar_datos()
     X, generos = filtrar_subconjunto(tracks, features)

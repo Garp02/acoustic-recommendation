@@ -10,7 +10,8 @@ from sklearn.neural_network import MLPClassifier
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import GridSearchCV, BaseCrossValidator
-from preprocesamiento import semilla, construir_preprocesador, validacion_cruzada
+from src.configuracion import semilla
+from src.preprocesamiento import construir_preprocesador, validacion_cruzada
 
 metrica = 'f1_macro'
 nucleos = -1
@@ -140,8 +141,8 @@ def entrenar_todos(particion: dict[str, object], seed: int = semilla) -> tuple[d
 def main() -> pd.DataFrame:
 
     """Entrena los modelos sobre la partición oficial e imprime los hiperparámetros elegidos."""
-    from eda import cargar_datos, filtrar_subconjunto
-    from preprocesamiento import codificar_etiquetas, particionar
+    from src.eda import cargar_datos, filtrar_subconjunto
+    from src.preprocesamiento import codificar_etiquetas, particionar
 
     tracks, features = cargar_datos()
     X, generos = filtrar_subconjunto(tracks, features)

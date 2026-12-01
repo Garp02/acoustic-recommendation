@@ -9,11 +9,9 @@ from scipy.stats import binomtest
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import label_binarize
 from sklearn.metrics import (accuracy_score, precision_score, recall_score, f1_score, roc_auc_score, roc_curve, precision_recall_curve, average_precision_score, confusion_matrix, ConfusionMatrixDisplay, classification_report)
-from modelos import referencia, sin_probabilidades
-from preprocesamiento import semilla
+from src.modelos import referencia, sin_probabilidades
+from src.configuracion import semilla, figuras, resultados
 
-figuras = 'img/'
-resultados = 'resultados/'
 remuestreos = 1000
 confianza = 0.95
 significancia = 0.05
