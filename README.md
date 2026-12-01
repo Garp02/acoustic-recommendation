@@ -187,4 +187,4 @@ El sesgo y la varianza siguen la descomposición de la pérdida 0-1 de Domingos 
 - **Varianza.** Todos los modelos salvo la regresión logística ajustan muy bien el entrenamiento (F1 de 0.84 a 1.00) y pierden de 30 a 57 puntos de F1 en validación. La regularización fuerte de la MLP (α = 3) reduce su brecha a 30 puntos, la menor después de la regresión logística. Las curvas de aprendizaje muestran que la validación sigue subiendo poco a poco con más pistas, por lo que más datos (fma_medium) ayudarían.
 - **Sesgo.** El sesgo, de 0.52 a 0.60 según el modelo, pesa más que la varianza. Las características precalculadas no separan bien géneros como Experimental, Folk y Pop, como muestran las matrices de confusión y el F1 por género. La regresión logística, lineal, es la única que tampoco ajusta bien el entrenamiento.
 
-$$\tag*{ }{$\blacksquare$}$$
+$$\tag*{$\blacksquare$}{ }$$
